@@ -215,24 +215,27 @@ Full 20-row table with proving test names: [docs/failure-modes.md](docs/failure-
    # Edit DATABASE_URL and TEST_DATABASE_URL in .env to match your PostgreSQL instance.
    ```
 3. **Create databases** (if they do not exist): `ledgerflow` and `ledgerflow_test`.
-4. **Migrate, seed, and verify:**
+4. **Build the frontend** (`web/dist` is git-ignored; `ledgerflow doctor` verifies it exists and FastAPI serves it at `/`):
+   ```bash
+   cd web && npm ci && npm run build && cd ..
+   ```
+5. **Migrate, seed, and verify:**
    ```bash
    python -m alembic upgrade head
    ledgerflow seed-demo
    ledgerflow doctor
    ```
-5. **Run API & Worker (separate terminals):**
+6. **Run API & Worker (separate terminals):**
    ```bash
    # Terminal 1 (API):
-   uvicorn ledgerflow.interfaces.api.app:create_app --factory --host 127.0.0.1 --port 8000
+   python -m uvicorn ledgerflow.interfaces.api.app:create_app --factory --host 127.0.0.1 --port 8000
    # Terminal 2 (Worker):
    ledgerflow worker run
    ```
-   *(Single-process shortcut on Windows PowerShell: `$env:WORKER_EMBEDDED="true"; uvicorn ledgerflow.interfaces.api.app:create_app --factory --host 127.0.0.1 --port 8000`)*
-6. **Frontend (optional dev server; pre-built `web/dist` is served directly by FastAPI at `/`):**
+   *(Single-process shortcut on Windows PowerShell: `$env:WORKER_EMBEDDED="true"; python -m uvicorn ledgerflow.interfaces.api.app:create_app --factory --host 127.0.0.1 --port 8000`)*
+7. **Optional frontend hot-reload dev server:**
    ```bash
-   cd web && npm ci && npm run build   # production bundle served at http://localhost:8000
-   # or npm run dev                   # Vite dev server at http://localhost:5173
+   cd web && npm run dev   # Vite dev server at http://localhost:5173
    ```
 
 ### Option 2: Docker Compose (Pinned `postgres:16-alpine`)
