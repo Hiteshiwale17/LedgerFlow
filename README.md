@@ -69,21 +69,22 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant A as FastAPI (/v1/events)
+    participant A as FastAPI
     participant DB as PostgreSQL
 
-    C->>A: POST /v1/events + Idempotency-Key
-    A->>A: Validate Pydantic schema & load-shed check
+    C->>A: POST /v1/events with Idempotency-Key
+    A->>A: Validate Pydantic schema and load-shed check
     A->>A: Compute canonical SHA-256 request hash
-    A->>DB: BEGIN; INSERT events ... ON CONFLICT (idempotency_key) DO NOTHING RETURNING id
+    A->>DB: BEGIN transaction
+    A->>DB: INSERT events ON CONFLICT idempotency_key DO NOTHING RETURNING id
     alt New key (row inserted)
-        A->>DB: INSERT idempotency_keys + event_transitions (NULL -> RECEIVED)
+        A->>DB: INSERT idempotency_keys and event_transitions (NULL -> RECEIVED)
         A->>DB: COMMIT
-        A-->>C: 202 Accepted {event_id, status: RECEIVED}
-    else Duplicate key (conflict under READ COMMITTED waits for winner)
-        A->>DB: SELECT stored request_hash, response FROM idempotency_keys
+        A-->>C: 202 Accepted (event_id, status RECEIVED)
+    else Duplicate key (READ COMMITTED waits for winner)
+        A->>DB: SELECT stored request_hash and response from idempotency_keys
         alt Hash matches
-            A-->>C: 200 OK + Idempotent-Replay: true
+            A-->>C: 200 OK with Idempotent-Replay true
         else Hash differs
             A-->>C: 409 Conflict
         end
@@ -94,13 +95,13 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    DB[(events: RECEIVED)] -->|FOR UPDATE SKIP LOCKED CTE| Claimer["Claimer Task\n(sets locked_by, locked_until, attempts+1)"]
-    Claimer -->|blocking put| Q["Bounded asyncio.Queue\n(backpressure)"]
+    DB[("events: RECEIVED")] -->|"FOR UPDATE SKIP LOCKED CTE"| Claimer["Claimer Task\n(sets locked_by, locked_until, attempts+1)"]
+    Claimer -->|"blocking put"| Q["Bounded asyncio.Queue\n(backpressure)"]
     Q --> Pool["Worker Pool\n(semaphore + timeout)"]
-    Pool -->|verify locked_by FOR UPDATE| Post["Post DEBIT + CREDIT\n-> POSTED"]
-    Pool -->|RetryableError & attempts < max| Retry["Full-Jitter Backoff\n-> RECEIVED"]
-    Pool -->|PermanentError or max attempts| DLQ["Upsert DLQ\nUNIQUE(event_id)"]
-    Reaper["Lease Reaper"] -->|locked_until < now| DB
+    Pool -->|"verify locked_by FOR UPDATE"| Post["Post DEBIT + CREDIT\n-> POSTED"]
+    Pool -->|"RetryableError, attempts < max"| Retry["Full-Jitter Backoff\n-> RECEIVED"]
+    Pool -->|"PermanentError or max attempts"| DLQ["Upsert DLQ\nUNIQUE(event_id)"]
+    Reaper["Lease Reaper"] -->|"locked_until < now"| DB
 ```
 
 ### Database Schema
