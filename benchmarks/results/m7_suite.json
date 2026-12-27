@@ -1,0 +1,187 @@
+{
+  "date": "2026-12-27T13:24:35.996363+00:00",
+  "machine": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "cpu": "AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD",
+    "cpu_count": 2,
+    "ram_gb": 5.89,
+    "python": "3.14.0"
+  },
+  "postgres_version": "PostgreSQL 19.0 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit",
+  "ingest_api": {
+    "c1": {
+      "concurrency": 1,
+      "requests_per_run": 100,
+      "eps": {
+        "median": 31.35,
+        "min": 23.36,
+        "max": 35.74
+      },
+      "p50_ms": {
+        "median": 21.87,
+        "min": 21.13,
+        "max": 23.82
+      },
+      "p95_ms": {
+        "median": 31.17,
+        "min": 25.41,
+        "max": 114.9
+      },
+      "p99_ms": {
+        "median": 247.5,
+        "min": 34.48,
+        "max": 266.83
+      },
+      "total_errors": 0
+    },
+    "c10": {
+      "concurrency": 10,
+      "requests_per_run": 300,
+      "eps": {
+        "median": 30.85,
+        "min": 27.0,
+        "max": 53.58
+      },
+      "p50_ms": {
+        "median": 237.58,
+        "min": 159.68,
+        "max": 308.9
+      },
+      "p95_ms": {
+        "median": 518.72,
+        "min": 228.71,
+        "max": 575.55
+      },
+      "p99_ms": {
+        "median": 694.78,
+        "min": 301.77,
+        "max": 1513.66
+      },
+      "total_errors": 0
+    },
+    "c50": {
+      "concurrency": 50,
+      "requests_per_run": 400,
+      "eps": {
+        "median": 42.19,
+        "min": 35.36,
+        "max": 45.21
+      },
+      "p50_ms": {
+        "median": 996.99,
+        "min": 919.82,
+        "max": 1232.89
+      },
+      "p95_ms": {
+        "median": 2051.77,
+        "min": 1895.09,
+        "max": 2064.92
+      },
+      "p99_ms": {
+        "median": 2352.3,
+        "min": 1947.39,
+        "max": 2401.06
+      },
+      "total_errors": 0
+    }
+  },
+  "worker_concurrency_sweep": {
+    "c1": {
+      "concurrency": 1,
+      "batch_size": 20,
+      "events_per_run": 300,
+      "eps": {
+        "median": 47.71,
+        "min": 6.34,
+        "max": 54.45
+      }
+    },
+    "c2": {
+      "concurrency": 2,
+      "batch_size": 20,
+      "events_per_run": 300,
+      "eps": {
+        "median": 76.21,
+        "min": 74.87,
+        "max": 82.3
+      }
+    },
+    "c4": {
+      "concurrency": 4,
+      "batch_size": 20,
+      "events_per_run": 300,
+      "eps": {
+        "median": 73.89,
+        "min": 72.96,
+        "max": 78.12
+      }
+    },
+    "c8": {
+      "concurrency": 8,
+      "batch_size": 20,
+      "events_per_run": 300,
+      "eps": {
+        "median": 77.53,
+        "min": 75.17,
+        "max": 78.88
+      }
+    },
+    "c16": {
+      "concurrency": 16,
+      "batch_size": 20,
+      "events_per_run": 300,
+      "eps": {
+        "median": 80.17,
+        "min": 78.86,
+        "max": 80.86
+      }
+    }
+  },
+  "worker_batch_sweep": {
+    "b10": {
+      "concurrency": 8,
+      "batch_size": 10,
+      "events_per_run": 300,
+      "eps": {
+        "median": 74.77,
+        "min": 70.69,
+        "max": 75.79
+      }
+    },
+    "b20": {
+      "concurrency": 8,
+      "batch_size": 20,
+      "events_per_run": 300,
+      "eps": {
+        "median": 76.88,
+        "min": 73.86,
+        "max": 78.74
+      }
+    },
+    "b50": {
+      "concurrency": 8,
+      "batch_size": 50,
+      "events_per_run": 300,
+      "eps": {
+        "median": 77.5,
+        "min": 67.83,
+        "max": 82.92
+      }
+    }
+  },
+  "duplicate_storm": {
+    "requests": 10000,
+    "unique_keys": 500,
+    "events_created": 500,
+    "wall_seconds": 89.668,
+    "req_per_sec": 111.52
+  },
+  "crash_recovery": {
+    "count": 40,
+    "reaped": 40,
+    "posted_after_recovery": 40,
+    "ledger_balanced": true,
+    "recovery_ms": 655.91
+  },
+  "explain_claim_query": "Limit  (cost=0.27..15.62 rows=20 width=32) (actual time=0.139..0.236 rows=20.00 loops=1)\n  Buffers: shared hit=38\n  ->  Index Scan using ix_events_claim_ready on events  (cost=0.27..383.87 rows=500 width=32) (actual time=0.137..0.232 rows=20.00 loops=1)\n        Index Cond: (next_attempt_at <= '2026-12-27 18:55:35.968625+05:30'::timestamp with time zone)\n        Index Searches: 1\n        Buffers: shared hit=38\nPlanning:\n  Buffers: shared hit=190\nPlanning Time: 3.877 ms\nExecution Time: 0.333 ms"
+}

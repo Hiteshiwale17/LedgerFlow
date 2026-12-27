@@ -69,5 +69,12 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - name: Build Docker image
-        run: docker build -t ledgerflow:ci .
+      - uses: docker/setup-buildx-action@v3
+      - name: Build Docker image with cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: ledgerflow:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

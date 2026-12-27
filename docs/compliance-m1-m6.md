@@ -29,7 +29,7 @@ Audit performed directly against repository code, tests, and local tool checks b
 | Streaming CSV reader with sha256 & bad-row line numbers | M4 | Done | `src/ledgerflow/adapters/settlement_csv.py` | — |
 | Advisory lock `AlreadyRunning` + `AlreadyReconciled` hash guard | M4 | Done | `locks.py`, `reconcile.py`, `test_reconciliation_mismatch_types_hash_guard_and_lock` | — |
 | `as_of` cutoff, tolerance window, 5,000-row chunks, FAILED on error | M4 | Done | `recon_repo.py`, `reconcile.py` | — |
-| Stats `percentile_cont` & `date_bin` + `EXPLAIN` | M4 | Partial | Implemented in `stats_repo.py` | Capture real `EXPLAIN` output in docs |
+| Stats `percentile_cont` & `date_bin` + `EXPLAIN` | M4 | Done | Implemented in `stats_repo.py`; real `EXPLAIN ANALYZE` captured in `benchmarks/results/m7_suite.md` (`0.333 ms`, `ix_events_claim_ready`) | — |
 | `runtime_settings` 2s cache; simulator caps, presets, settlement generator | M4 | Done | `workers/processor_default.py`, `application/simulator.py`, `test_simulator_pacing.py` | — |
 | SSE single shared broadcaster with disconnect cleanup | M4 | Done | `interfaces/api/routers/stream.py` | — |
 | `/metrics` Prometheus + configurable rate limiting | M4 | Done | `routers/health.py`, `middleware.py` (`TokenBucketRateLimiter`) | — |

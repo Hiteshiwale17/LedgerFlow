@@ -1,0 +1,33 @@
+app = "ledgerflow"
+primary_region = "bom"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  ENVIRONMENT = "production"
+  LOG_FORMAT = "json"
+  LOG_LEVEL = "INFO"
+  WORKER_EMBEDDED = "false"
+  SIMULATOR_MAX_RATE = "100"
+  SIMULATOR_MAX_SECONDS = "120"
+  RATE_LIMIT_PER_SECOND = "25"
+
+[processes]
+  api = "./entrypoint.sh"
+  worker = "ledgerflow worker run"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["api"]
+
+  [[http_service.checks]]
+    grace_period = "25s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health"

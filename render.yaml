@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: ledgerflow
+    env: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ledgerflow-db
+          property: connectionString
+      - key: WORKER_EMBEDDED
+        value: "true"
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_FORMAT
+        value: json
+      - key: LOG_LEVEL
+        value: INFO
+      - key: ENABLE_DOCS
+        value: "false"
+      - key: SIMULATOR_MAX_RATE
+        value: "100"
+      - key: SIMULATOR_MAX_SECONDS
+        value: "120"
+      - key: RATE_LIMIT_PER_SECOND
+        value: "25"
+
+databases:
+  - name: ledgerflow-db
+    databaseName: ledgerflow
+    postgresMajorVersion: "16"

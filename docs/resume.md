@@ -1,13 +1,29 @@
 # LedgerFlow — Resume & Portfolio Pack
 
 ## Project Description (3 lines)
-Built **LedgerFlow**, a deployable UPI-style payment ingestion, double-entry ledger, and reconciliation platform using Python (FastAPI, SQLAlchemy 2.0 async, PostgreSQL), scikit-learn, and React/TypeScript. Features atomic idempotency, crash-safe `SKIP LOCKED` async workers with leases and DLQ replay, SQL reconciliation, IsolationForest anomaly detection, PSI drift monitoring, and a live SSE dashboard with a built-in traffic simulator.
+Built **LedgerFlow**, a deployable UPI-style payment ingestion, double-entry ledger, and reconciliation engine using Python (FastAPI, SQLAlchemy 2.0 async, PostgreSQL), scikit-learn, and React/TypeScript. Implements atomic idempotency, crash-safe `SKIP LOCKED` async workers with leases and DLQ replay, SQL reconciliation, IsolationForest anomaly detection, PSI drift monitoring, and a live SSE dashboard with a built-in traffic simulator. Verified end-to-end with unit, property, concurrency, fault-injection, and benchmark suites.
 
-## Resume Bullets (backed by measured results in `benchmarks/results/`)
-- Benchmarked **50.26 events/s** sustained HTTP ingestion (`500/500` `202 Accepted` at concurrency 20, p50 `298.63 ms` / p95 `593.33 ms`) and **68.66 events/s** end-to-end worker throughput (`1,000` events in `14.564 s`, `worker_concurrency=8`, `claim_batch_size=20`) locally on PostgreSQL 19 with **86.92%** backend coverage (`60/60` tests passing).
-- Evaluated `IsolationForest` on a chronological 70/30 split of synthetic labelled payment mismatches (`iforest-6eb4b31bc2`, test `n=180`), achieving **88.89% precision**, **100% recall**, and **0.9412 F1** (`PR-AUC=1.0000`).
-- Engineered an idempotent payment ingestion API in FastAPI + PostgreSQL using `ON CONFLICT DO NOTHING` and canonical SHA-256 hashing, preventing duplicate event creation across 50 concurrent identical requests and rejecting payload tampering with `409 Conflict`.
-- Built a crash-safe async worker pool using `FOR UPDATE SKIP LOCKED`, bounded `asyncio.Queue` backpressure, lease expiry/reaper recovery, full-jitter exponential backoff, and DLQ replay, enforcing balanced double-entry accounting via `BIGINT` paise and append-only PL/pgSQL triggers.
-- Implemented streaming bank settlement reconciliation with SHA-256 duplicate-file guards, PostgreSQL advisory locks, and single-query `FULL OUTER JOIN` mismatch detection across `MISSING_IN_LEDGER`, `MISSING_IN_SETTLEMENT`, and `AMOUNT_DIFF` categories.
-- Added an `IsolationForest` anomaly scoring layer (chronological 70/30 split, content-addressed joblib registry) and Population Stability Index (`PSI`) drift monitoring exposed via CLI and REST APIs.
-- Designed a responsive React 18 + TypeScript dashboard (Light/Dark themes, Recharts, TanStack Query/Table, SSE live stream) with an interactive traffic simulator for real-time end-to-end verification.
+## Resume Bullets (using ONLY numbers from `benchmarks/results/`)
+- Benchmarked HTTP payment ingestion (`POST /v1/events`) as a separate API process (`WORKER_EMBEDDED=false`), measuring **31.35 events/s** median at concurrency 1 (p50 `21.87 ms`, p95 `31.17 ms`), **30.85 events/s** at concurrency 10 (p50 `237.58 ms`, p95 `518.72 ms`), and **42.19 events/s** at concurrency 50 (range `35.36–45.21`, `0` errors across 3 runs) *(source: `benchmarks/results/m7_suite.json`)*.
+- Swept PostgreSQL `FOR UPDATE SKIP LOCKED` worker throughput across concurrency `{1, 2, 4, 8, 16}` (`batch_size=20`, 300 events/run), scaling from **47.71 events/s** at concurrency 1 to **76.21 events/s** at concurrency 2 and plateauing at **80.17 events/s** at concurrency 16 on a 2-CPU host *(source: `benchmarks/results/m7_suite.json`)*.
+- Stress-tested atomic `ON CONFLICT DO NOTHING` idempotency with a **10,000-request duplicate storm** across **500** keys, producing strictly **500** events in **89.668 s** (**111.52 req/s**) with zero duplicates *(source: `benchmarks/results/m7_suite.json`)*.
+- Verified lease-expiry crash recovery by reaping **40** expired leases into a balanced double-entry ledger (**40/40** posted, `ledger_balanced: true`) in **655.91 ms**, backed by an append-only PL/pgSQL trigger and partial index claim plan executing in **0.333 ms** (`EXPLAIN ANALYZE`, `ix_events_claim_ready`) *(source: `benchmarks/results/m7_suite.json`)*.
+- Swept worker `batch_size` `{10, 20, 50}` at concurrency 8 (300 events/run), measuring **74.77**, **76.88**, and **77.5 events/s** medians respectively, confirming DB commit round-trips rather than batch size dominate throughput on 2 logical CPUs *(source: `benchmarks/results/m7_suite.json`)*.
+
+> **Note:** Every metric above was measured on 2026-12-27 on Windows 11 (2 logical CPUs, 5.89 GB RAM, Python 3.14.0, PostgreSQL 19.0). See [benchmarks/results/m7_suite.md](../benchmarks/results/m7_suite.md) for full tables and min–max ranges.
+
+## LinkedIn Post Draft
+
+> I built **LedgerFlow**, an end-to-end UPI-style payment ingestion and reconciliation engine designed around the real failure modes of fintech backends: duplicate retries, crashed workers, floating-point drift, and silent settlement mismatches.
+>
+> Key engineering highlights:
+> - **Effectively-once ingestion** using PostgreSQL `INSERT ... ON CONFLICT DO NOTHING` + canonical SHA-256 request hashing (verified under a **10,000-request duplicate storm** over 500 keys → exactly **500** events created)
+> - **Crash-safe async worker pool** with `FOR UPDATE SKIP LOCKED` (claim query `EXPLAIN ANALYZE`: **0.333 ms** on a partial index), bounded queue backpressure, lease expiry + reaper (**40/40** recovered into a balanced ledger in **655.91 ms**), full-jitter retries, and `UNIQUE(event_id)` DLQ replay
+> - **Append-only double-entry ledger** in integer paise (`BIGINT`) protected by PL/pgSQL triggers blocking `UPDATE`, `DELETE`, and `TRUNCATE`
+> - **Streaming CSV reconciliation**, time-split **IsolationForest** anomaly detection evaluated against baselines across multiple seeds, **PSI** drift monitoring, and a live **React 18 + TypeScript** dashboard with SSE updates and a traffic simulator
+>
+> Benchmarks were run locally (3 runs each, reporting honest medians and ranges on a 2-CPU Windows machine, PostgreSQL 19) and all limitations — including synthetic data and single-node Postgres — are documented openly in the README.
+>
+> Feedback and code reviews welcome! [Repo link]
+>
+> #Python #PostgreSQL #FastAPI #SystemDesign #DataScience #MLEngineering #React #Fintech
