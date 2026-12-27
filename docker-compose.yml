@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ledgerflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ledgerflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/ledgerflow
+      WORKER_EMBEDDED: "false"
+      LOG_FORMAT: json
+      LOG_LEVEL: INFO
+      CORS_ORIGINS: http://localhost:8000,http://localhost:5173
+    ports:
+      - "8000:8000"
+    volumes:
+      - models:/app/data/models
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    entrypoint: ["ledgerflow", "worker", "run"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/ledgerflow
+      WORKER_CONCURRENCY: "8"
+      QUEUE_MAXSIZE: "100"
+      CLAIM_BATCH_SIZE: "20"
+      LEASE_SECONDS: "30"
+      LOG_FORMAT: json
+      LOG_LEVEL: INFO
+    volumes:
+      - models:/app/data/models
+
+volumes:
+  pgdata:
+  models:

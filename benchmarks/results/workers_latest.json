@@ -1,0 +1,11 @@
+{
+  "benchmark": "workers",
+  "ts": "2026-12-26T12:32:08.040208+00:00",
+  "python": "3.14.0",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "count": 1000,
+  "worker_concurrency": 8,
+  "claim_batch_size": 20,
+  "wall_seconds": 14.564,
+  "events_per_sec": 68.66
+}

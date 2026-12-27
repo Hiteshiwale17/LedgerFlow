@@ -1,0 +1,15 @@
+{
+  "benchmark": "ingest",
+  "ts": "2026-12-26T12:35:58.571084+00:00",
+  "total_requests": 500,
+  "concurrency": 20,
+  "wall_seconds": 9.948,
+  "events_per_sec": 50.26,
+  "p50_ms": 298.63,
+  "p95_ms": 593.33,
+  "p99_ms": 1626.37,
+  "mean_ms": 363.79,
+  "status_counts": {
+    "202": 500
+  }
+}
