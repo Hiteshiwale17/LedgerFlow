@@ -78,7 +78,10 @@ async def _bench_ingest_once(base_url: str, total: int, concurrency: int) -> dic
             latencies.append((time.perf_counter() - t0) * 1000.0)
 
     t_start = time.perf_counter()
-    limits = httpx.Limits(max_connections=max(20, concurrency), max_keepalive_connections=concurrency)
+    limits = httpx.Limits(
+        max_connections=max(20, concurrency),
+        max_keepalive_connections=concurrency,
+    )
     async with httpx.AsyncClient(timeout=30.0, limits=limits) as client:
         await asyncio.gather(*(one(client, i) for i in range(total)))
     wall = time.perf_counter() - t_start
@@ -156,7 +159,9 @@ async def _bench_worker_config(
         await container.close()
 
 
-async def _bench_duplicate_storm(db_url: str, *, requests: int = 10000, keys: int = 500) -> dict[str, Any]:
+async def _bench_duplicate_storm(
+    db_url: str, *, requests: int = 10000, keys: int = 500
+) -> dict[str, Any]:
     cfg = Settings(database_url=db_url, test_database_url=db_url, db_pool_size=20)
     container = build_container(cfg)
     pfx = f"storm-{uuid4().hex[:5]}"
@@ -301,18 +306,20 @@ async def main() -> None:
 
     # Start separate API process (WORKER_EMBEDDED=false)
     env = dict(os.environ, WORKER_EMBEDDED="false", LOG_LEVEL="WARNING")
-    api_proc = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "ledgerflow.interfaces.api.app:create_app",
-            "--factory",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            "8091",
-        ],
+    api_cmd = [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "ledgerflow.interfaces.api.app:create_app",
+        "--factory",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8091",
+    ]
+    api_proc = await asyncio.to_thread(
+        subprocess.Popen,
+        api_cmd,
         env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -391,26 +398,36 @@ async def main() -> None:
         "explain_claim_query": explain_plan,
     }
     out_dir = Path("benchmarks/results")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "m7_suite.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
-
+    machine = payload["machine"]
     md_lines = [
         "# LedgerFlow M7 Benchmark Results",
         "",
         f"- **Date:** {payload['date']}",
-        f"- **OS / CPU / RAM:** {payload['machine']['os']} | {payload['machine']['cpu_count']} logical CPUs | {payload['machine']['ram_gb']} GB RAM",
-        f"- **Python:** {payload['machine']['python']}",
+        (
+            f"- **OS / CPU / RAM:** {machine['os']} | "
+            f"{machine['cpu_count']} logical CPUs | {machine['ram_gb']} GB RAM"
+        ),
+        f"- **Python:** {machine['python']}",
         f"- **PostgreSQL:** {pg_version}",
-        "- **Runs:** 3 per configuration (median, min–max range). Separate API process (`WORKER_EMBEDDED=false`).",
+        (
+            "- **Runs:** 3 per configuration (median, min–max range). "
+            "Separate API process (`WORKER_EMBEDDED=false`)."
+        ),
         "",
         "## Ingestion API (`POST /v1/events`)",
-        "| Concurrency | Req/run | Events/s (median, min–max) | p50 ms | p95 ms | p99 ms | Errors |",
+        (
+            "| Concurrency | Req/run | Events/s (median, min–max) "
+            "| p50 ms | p95 ms | p99 ms | Errors |"
+        ),
         "|---:|---:|---|---:|---:|---:|---:|",
     ]
     for k in ("c1", "c10", "c50"):
         r = ingest_results[k]
+        eps_s = f"{r['eps']['median']} ({r['eps']['min']}–{r['eps']['max']})"
         md_lines.append(
-            f"| {r['concurrency']} | {r['requests_per_run']} | {r['eps']['median']} ({r['eps']['min']}–{r['eps']['max']}) | {r['p50_ms']['median']} | {r['p95_ms']['median']} | {r['p99_ms']['median']} | {r['total_errors']} |"
+            f"| {r['concurrency']} | {r['requests_per_run']} | {eps_s} "
+            f"| {r['p50_ms']['median']} | {r['p95_ms']['median']} "
+            f"| {r['p99_ms']['median']} | {r['total_errors']} |"
         )
     md_lines += [
         "",
@@ -420,7 +437,8 @@ async def main() -> None:
     ]
     for k in ("c1", "c2", "c4", "c8", "c16"):
         r = worker_conc_results[k]
-        md_lines.append(f"| {r['concurrency']} | {r['eps']['median']} ({r['eps']['min']}–{r['eps']['max']}) |")
+        eps_s = f"{r['eps']['median']} ({r['eps']['min']}–{r['eps']['max']})"
+        md_lines.append(f"| {r['concurrency']} | {eps_s} |")
     md_lines += [
         "",
         "## Worker Batch Size Sweep (`concurrency=8`, 300 events/run)",
@@ -429,19 +447,39 @@ async def main() -> None:
     ]
     for k in ("b10", "b20", "b50"):
         r = worker_batch_results[k]
-        md_lines.append(f"| {r['batch_size']} | {r['eps']['median']} ({r['eps']['min']}–{r['eps']['max']}) |")
+        eps_s = f"{r['eps']['median']} ({r['eps']['min']}–{r['eps']['max']})"
+        md_lines.append(f"| {r['batch_size']} | {eps_s} |")
+    storm_line = (
+        f"- **Duplicate storm:** `{dup_storm['requests']}` requests over "
+        f"`{dup_storm['unique_keys']}` keys → **`{dup_storm['events_created']}` events created** "
+        f"in `{dup_storm['wall_seconds']} s` (`{dup_storm['req_per_sec']}` req/s)."
+    )
+    recovery_line = (
+        f"- **Crash recovery:** `{recovery['reaped']}` expired leases reaped → "
+        f"**`{recovery['posted_after_recovery']}/{recovery['count']}` posted**, "
+        f"ledger balanced: **`{recovery['ledger_balanced']}`**, "
+        f"recovery time: **`{recovery['recovery_ms']} ms`**."
+    )
     md_lines += [
         "",
         "## Duplicate Storm & Crash Recovery",
-        f"- **Duplicate storm:** `{dup_storm['requests']}` requests over `{dup_storm['unique_keys']}` keys → **`{dup_storm['events_created']}` events created** in `{dup_storm['wall_seconds']} s` (`{dup_storm['req_per_sec']}` req/s).",
-        f"- **Crash recovery:** `{recovery['reaped']}` expired leases reaped → **`{recovery['posted_after_recovery']}/{recovery['count']}` posted**, ledger balanced: **`{recovery['ledger_balanced']}`**, recovery time: **`{recovery['recovery_ms']} ms`**.",
+        storm_line,
+        recovery_line,
         "",
         "## Query Plan (`EXPLAIN ANALYZE` on Claim Query)",
         "```text",
         explain_plan,
         "```",
     ]
-    (out_dir / "m7_suite.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+    md_text = "\n".join(md_lines) + "\n"
+    json_text = json.dumps(payload, indent=2)
+
+    def _write_outputs() -> None:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "m7_suite.json").write_text(json_text, encoding="utf-8")
+        (out_dir / "m7_suite.md").write_text(md_text, encoding="utf-8")
+
+    await asyncio.to_thread(_write_outputs)
     print("\n".join(md_lines))
 
 
